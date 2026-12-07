@@ -13,6 +13,7 @@ import {
   Sparkles,
   Square,
 } from 'lucide-react';
+import { getApiUrl } from '../lib/backend';
 import {
   OTA_CHANNELS,
   SOLE_BROADCASTER_EMAIL,
@@ -128,7 +129,7 @@ export function BroadcasterStudio({
     void (async () => {
       try {
         const token = await user.getIdToken();
-        const res = await fetch('/api/auth/validate-ingest', {
+        const res = await fetch(getApiUrl('/api/auth/validate-ingest'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
         });

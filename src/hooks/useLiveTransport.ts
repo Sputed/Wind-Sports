@@ -9,6 +9,7 @@ import {
   encryptWebRtcEncodedFrame,
   supportsWebRtcEncodedStreams,
 } from '../lib/crypto';
+import { getWebSocketUrl } from '../lib/backend';
 import type {
   ChatMessageItem,
   RoomParticipant,
@@ -383,8 +384,7 @@ export function useLiveTransport({
 
     const connect = () => {
       if (unmounted) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      const ws = new WebSocket(getWebSocketUrl());
       ws.binaryType = 'arraybuffer';
       wsRef.current = ws;
 

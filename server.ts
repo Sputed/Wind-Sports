@@ -185,9 +185,46 @@ function isValidStreamId(id: string): boolean {
   return /^[a-zA-Z0-9_-]{2,64}$/.test(id);
 }
 
+const ALLOWED_ORIGINS = new Set<string>([
+  'https://windsports.thedev.id',
+  'https://windsports.github.io',
+  'https://ais-dev-i5e6gmiqx7so76nflqnths-422081608495.asia-southeast1.run.app',
+  'https://ais-pre-i5e6gmiqx7so76nflqnths-422081608495.asia-southeast1.run.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+if (process.env.APP_URL) {
+  try {
+    ALLOWED_ORIGINS.add(new URL(process.env.APP_URL).origin);
+  } catch {
+    // Ignore invalid APP_URL
+  }
+}
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  return ALLOWED_ORIGINS.has(origin);
+}
+
 async function startServer(): Promise<void> {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && isAllowedOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(origin && !isAllowedOrigin(origin) ? 403 : 204).end();
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -236,7 +273,14 @@ async function startServer(): Promise<void> {
   });
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4 * 1024 * 1024 });
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    maxPayload: 4 * 1024 * 1024,
+    verifyClient: (info, cb) => {
+      cb(isAllowedOrigin(info.origin));
+    },
+  });
 
   wss.on('connection', (ws) => {
     const clientId = crypto.randomUUID();
