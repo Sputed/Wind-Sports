@@ -1,6 +1,6 @@
 # Wind Sports
 
-High-definition, ultra-low-latency Over-the-Air (OTA) live broadcasting platform with source-encrypted private channels, real-time chat, and sole-broadcaster ingestion restricted exclusively to `onexavyp@gmail.com`.
+High-definition, ultra-low-latency Over-the-Air (OTA) live broadcasting platform with source-encrypted private channels, real-time chat`.
 
 ## Channels
 
