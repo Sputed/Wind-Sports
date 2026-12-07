@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "Stream": {
+      "title": "Stream",
+      "description": "Wind Sports OTA channel broadcast metadata and cryptographic fingerprint managed exclusively by onexavyp@gmail.com.",
+      "type": "object",
+      "properties": {
+        "streamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "otaChannel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "sportCategory": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "isLive": {
+          "type": "boolean"
+        },
+        "resolution": {
+          "type": "string",
+          "enum": ["720p60", "1080p60", "1440p60"]
+        },
+        "broadcasterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "broadcasterHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "streamId",
+        "otaChannel",
+        "sportCategory",
+        "title",
+        "description",
+        "visibility",
+        "isLive",
+        "resolution",
+        "broadcasterUid",
+        "broadcasterHandle",
+        "keyFingerprint",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PremiumFollower": {
+      "title": "PremiumFollower",
+      "description": "Approved premium follower record with ECDH P-256 public key for temporary encrypted private stream key wrapping.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "ecdhPublicKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1024
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["premium", "vip", "founding"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "ecdhPublicKey",
+        "status",
+        "tier",
+        "grantedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PremiumRequest": {
+      "title": "PremiumRequest",
+      "description": "Viewer access request containing their ECDH public key for private stream approval.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "ecdhPublicKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1024
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "declined"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "ecdhPublicKey",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KeyGrant": {
+      "title": "KeyGrant",
+      "description": "Temporary time-bounded ECDH-wrapped AES-256-GCM stream decryption key granted exclusively to active premium users.",
+      "type": "object",
+      "properties": {
+        "streamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "followerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "broadcasterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "broadcasterEcdhPublicKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1024
+        },
+        "wrappedKeyCiphertext": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 512
+        },
+        "wrappedKeyIv": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "ttlMinutes": {
+          "type": "integer"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "streamId",
+        "followerUid",
+        "broadcasterUid",
+        "broadcasterEcdhPublicKey",
+        "wrappedKeyCiphertext",
+        "wrappedKeyIv",
+        "keyFingerprint",
+        "ttlMinutes",
+        "expiresAt",
+        "grantedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time stream chat message (plaintext on public OTA channels, AES-256-GCM encrypted payload on private channels).",
+      "type": "object",
+      "properties": {
+        "streamId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["broadcaster", "premium", "viewer"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "isEncrypted": {
+          "type": "boolean"
+        },
+        "ciphertext": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "iv": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "streamId",
+        "visibility",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "text",
+        "isEncrypted",
+        "ciphertext",
+        "iv",
+        "pinned",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/streams/{streamId}": {
+      "schema": "Stream",
+      "description": "Wind Sports OTA broadcast channels controlled exclusively by onexavyp@gmail.com."
+    },
+    "/streams/{streamId}/keyGrants/{followerUid}": {
+      "schema": "KeyGrant",
+      "description": "Temporary time-bounded ECDH-wrapped AES-256-GCM session key envelopes for approved premium followers."
+    },
+    "/streams/{streamId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Persistent stream chat messages."
+    },
+    "/premiumFollowers/{followerUid}": {
+      "schema": "PremiumFollower",
+      "description": "Active and revoked premium followers approved by the sole broadcaster."
+    },
+    "/premiumRequests/{followerUid}": {
+      "schema": "PremiumRequest",
+      "description": "Incoming premium follower access requests with ECDH public keys."
+    }
+  }
+}

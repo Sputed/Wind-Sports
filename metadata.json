@@ -1,0 +1,6 @@
+{
+  "name": "XAVYP Live",
+  "description": "High-definition, low-latency live broadcasting platform exclusively for onexavyp@gmail.com with real-time chat and encrypted private stream access for premium followers.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

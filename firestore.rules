@@ -1,0 +1,359 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connectivity probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Global Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBroadcaster() {
+      return isVerifiedUser() && request.auth.token.email == 'onexavyp@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStreamId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isActivePremiumFollower(uid) {
+      return exists(/databases/$(database)/documents/premiumFollowers/$(uid)) &&
+        get(/databases/$(database)/documents/premiumFollowers/$(uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/premiumFollowers/$(uid)).data.tier in ['premium', 'vip', 'founding'];
+    }
+
+    function streamExists(streamId) {
+      return exists(/databases/$(database)/documents/streams/$(streamId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidStream(data) {
+      return data.keys().hasAll([
+          'streamId', 'otaChannel', 'sportCategory', 'title', 'description',
+          'visibility', 'isLive', 'resolution', 'broadcasterUid',
+          'broadcasterHandle', 'keyFingerprint', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'streamId', 'otaChannel', 'sportCategory', 'title', 'description',
+          'visibility', 'isLive', 'resolution', 'broadcasterUid',
+          'broadcasterHandle', 'keyFingerprint', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidStreamId(data.streamId) &&
+        data.otaChannel is string && data.otaChannel.size() >= 1 && data.otaChannel.size() <= 16 &&
+        data.sportCategory is string && data.sportCategory.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.visibility in ['public', 'private'] &&
+        data.isLive is bool &&
+        data.resolution in ['720p60', '1080p60', '1440p60'] &&
+        isValidId(data.broadcasterUid) &&
+        data.broadcasterHandle is string && data.broadcasterHandle.size() >= 1 && data.broadcasterHandle.size() <= 80 &&
+        data.keyFingerprint is string && data.keyFingerprint.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPremiumFollower(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'ecdhPublicKey', 'status',
+          'tier', 'grantedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'ecdhPublicKey', 'status',
+          'tier', 'grantedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.ecdhPublicKey is string && data.ecdhPublicKey.size() >= 10 && data.ecdhPublicKey.size() <= 1024 &&
+        data.status in ['active', 'revoked'] &&
+        data.tier in ['premium', 'vip', 'founding'] &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPremiumRequest(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'ecdhPublicKey', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'ecdhPublicKey', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.ecdhPublicKey is string && data.ecdhPublicKey.size() >= 10 && data.ecdhPublicKey.size() <= 1024 &&
+        data.note is string && data.note.size() <= 240 &&
+        data.status in ['pending', 'approved', 'declined'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKeyGrant(data) {
+      return data.keys().hasAll([
+          'streamId', 'followerUid', 'broadcasterUid', 'broadcasterEcdhPublicKey',
+          'wrappedKeyCiphertext', 'wrappedKeyIv', 'keyFingerprint',
+          'ttlMinutes', 'expiresAt', 'grantedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'streamId', 'followerUid', 'broadcasterUid', 'broadcasterEcdhPublicKey',
+          'wrappedKeyCiphertext', 'wrappedKeyIv', 'keyFingerprint',
+          'ttlMinutes', 'expiresAt', 'grantedAt'
+        ]) &&
+        isValidStreamId(data.streamId) &&
+        isValidId(data.followerUid) &&
+        isValidId(data.broadcasterUid) &&
+        data.broadcasterEcdhPublicKey is string && data.broadcasterEcdhPublicKey.size() >= 10 && data.broadcasterEcdhPublicKey.size() <= 1024 &&
+        data.wrappedKeyCiphertext is string && data.wrappedKeyCiphertext.size() >= 10 && data.wrappedKeyCiphertext.size() <= 512 &&
+        data.wrappedKeyIv is string && data.wrappedKeyIv.size() >= 8 && data.wrappedKeyIv.size() <= 64 &&
+        data.keyFingerprint is string && data.keyFingerprint.size() >= 8 && data.keyFingerprint.size() <= 128 &&
+        data.ttlMinutes is int && data.ttlMinutes >= 1 && data.ttlMinutes <= 1440 &&
+        data.expiresAt is timestamp &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'streamId', 'visibility', 'senderUid', 'senderName', 'senderRole',
+          'text', 'isEncrypted', 'ciphertext', 'iv', 'pinned', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'streamId', 'visibility', 'senderUid', 'senderName', 'senderRole',
+          'text', 'isEncrypted', 'ciphertext', 'iv', 'pinned', 'createdAt'
+        ]) &&
+        isValidStreamId(data.streamId) &&
+        data.visibility in ['public', 'private'] &&
+        isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+        data.senderRole in ['broadcaster', 'premium', 'viewer'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.isEncrypted is bool &&
+        data.ciphertext is string && data.ciphertext.size() <= 2000 &&
+        data.iv is string && data.iv.size() <= 64 &&
+        data.pinned is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /streams/{streamId} {
+      allow get: if isValidStreamId(streamId);
+      allow list: if resource.data.visibility == 'public' || isBroadcaster();
+
+      allow create: if isBroadcaster() &&
+        isValidStreamId(streamId) &&
+        isValidStream(incoming()) &&
+        incoming().streamId == streamId &&
+        incoming().broadcasterUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isBroadcaster() &&
+        isValidStreamId(streamId) &&
+        isValidStream(incoming()) &&
+        incoming().streamId == existing().streamId &&
+        incoming().broadcasterUid == existing().broadcasterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'otaChannel', 'sportCategory', 'title', 'description', 'visibility',
+            'isLive', 'resolution', 'keyFingerprint', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isBroadcaster() && isValidStreamId(streamId);
+
+      // Temporary time-bounded wrapped AES-256-GCM key envelopes for active premium followers
+      match /keyGrants/{followerUid} {
+        allow get: if isValidStreamId(streamId) && isValidId(followerUid) && (
+          isBroadcaster() ||
+          (
+            isVerifiedUser() &&
+            request.auth.uid == followerUid &&
+            isActivePremiumFollower(request.auth.uid) &&
+            (resource == null || resource.data.expiresAt > request.time)
+          )
+        );
+
+        allow list: if isBroadcaster() ||
+          (isVerifiedUser() && resource.data.followerUid == request.auth.uid);
+
+        allow create: if isBroadcaster() &&
+          isValidStreamId(streamId) &&
+          isValidId(followerUid) &&
+          isValidKeyGrant(incoming()) &&
+          incoming().streamId == streamId &&
+          incoming().followerUid == followerUid &&
+          incoming().broadcasterUid == request.auth.uid &&
+          incoming().grantedAt == request.time &&
+          incoming().expiresAt > request.time &&
+          incoming().expiresAt <= request.time + duration.value(24, 'h') &&
+          streamExists(streamId);
+
+        allow update: if isBroadcaster() &&
+          isValidStreamId(streamId) &&
+          isValidId(followerUid) &&
+          isValidKeyGrant(incoming()) &&
+          incoming().streamId == existing().streamId &&
+          incoming().followerUid == existing().followerUid &&
+          incoming().broadcasterUid == request.auth.uid &&
+          incoming().grantedAt == request.time &&
+          incoming().expiresAt > request.time &&
+          incoming().expiresAt <= request.time + duration.value(24, 'h') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'broadcasterEcdhPublicKey', 'wrappedKeyCiphertext', 'wrappedKeyIv',
+            'keyFingerprint', 'ttlMinutes', 'expiresAt', 'grantedAt'
+          ]);
+
+        allow delete: if isBroadcaster() && isValidStreamId(streamId) && isValidId(followerUid);
+      }
+
+      // Real-time stream chat messages
+      match /messages/{messageId} {
+        allow get: if isValidStreamId(streamId) && isValidId(messageId) && (
+          resource.data.visibility == 'public' ||
+          isBroadcaster() ||
+          (isVerifiedUser() && (resource.data.senderUid == request.auth.uid || isActivePremiumFollower(request.auth.uid)))
+        );
+
+        allow list: if resource.data.visibility == 'public' ||
+          isBroadcaster() ||
+          (isVerifiedUser() && resource.data.senderUid == request.auth.uid);
+
+        allow create: if isVerifiedUser() &&
+          isValidStreamId(streamId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().streamId == streamId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          streamExists(streamId) &&
+          incoming().visibility == get(/databases/$(database)/documents/streams/$(streamId)).data.visibility &&
+          (
+            (isBroadcaster() && incoming().senderRole == 'broadcaster') ||
+            (!isBroadcaster() && incoming().pinned == false && (
+              (incoming().senderRole == 'premium' && isActivePremiumFollower(request.auth.uid)) ||
+              (incoming().senderRole == 'viewer' && incoming().visibility == 'public')
+            ))
+          );
+
+        allow update: if isBroadcaster() &&
+          isValidStreamId(streamId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().streamId == existing().streamId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinned']);
+
+        allow delete: if isValidStreamId(streamId) && isValidId(messageId) && (
+          isBroadcaster() ||
+          (isVerifiedUser() && existing().senderUid == request.auth.uid)
+        );
+      }
+    }
+
+    // Approved premium followers (contains email PII — isolated from blanket reads)
+    match /premiumFollowers/{followerUid} {
+      allow get: if isValidId(followerUid) && (
+        isBroadcaster() ||
+        (isVerifiedUser() && request.auth.uid == followerUid)
+      );
+
+      allow list: if isBroadcaster();
+
+      allow create: if isBroadcaster() &&
+        isValidId(followerUid) &&
+        isValidPremiumFollower(incoming()) &&
+        incoming().uid == followerUid &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isBroadcaster() &&
+        isValidId(followerUid) &&
+        isValidPremiumFollower(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'ecdhPublicKey', 'status', 'tier', 'updatedAt'
+        ]);
+
+      allow delete: if isBroadcaster() && isValidId(followerUid);
+    }
+
+    // Viewer requests for premium encrypted stream access
+    match /premiumRequests/{followerUid} {
+      allow get: if isValidId(followerUid) && (
+        isBroadcaster() ||
+        (isVerifiedUser() && request.auth.uid == followerUid)
+      );
+
+      allow list: if isBroadcaster() ||
+        (isVerifiedUser() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(followerUid) &&
+        request.auth.uid == followerUid &&
+        isValidPremiumRequest(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(followerUid) &&
+        isValidPremiumRequest(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isBroadcaster() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) || (
+            request.auth.uid == followerUid &&
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'ecdhPublicKey', 'note', 'status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(followerUid) && (
+        isBroadcaster() ||
+        (isVerifiedUser() && request.auth.uid == followerUid)
+      );
+    }
+  }
+}
